@@ -98,6 +98,45 @@ class BridgeTests(unittest.TestCase):
         snapshot=read_snapshot(output/'profile-17.whealth')
         self.assertEqual(snapshot['records'],records)
         self.assertEqual(snapshot['recordsSHA256'],digest(canonical(records)))
+    def test_whole_body_and_segmental_positions(self):
+        with closing(sqlite3.connect(self.source/'17_WTHealth.sqlite')) as db:
+            db.executescript("""
+                INSERT INTO ZWTSEARCHABLEMETADATA VALUES
+                  (3,6,'UTC',0,700000000),(4,7,'UTC',0,700000000),
+                  (5,2,'UTC',0,700000000),(6,12,'UTC',0,700000000);
+                INSERT INTO ZWTQUANTITY VALUES(7,76.81),(8,76.34),(9,12.93),(10,40.12),(11,36.75);
+                INSERT INTO ZWTOBJECT VALUES
+                  (9,'WTQuantityType.fatFreeMass',700000500.0,700000500.0,0,7,1,3,'lean-legs',9,NULL),
+                  (10,'WTQuantityType.fatFreeMass',700000600.0,700000600.0,0,8,1,4,'lean-handle',10,NULL),
+                  (11,'WTQuantityType.fatFreeMassSegment',700000500.0,700000500.0,0,9,1,5,'seg-arm',11,NULL),
+                  (12,'WTQuantityType.fatFreeMassSegment',700000500.0,700000500.0,0,10,1,6,'seg-torso',12,NULL),
+                  (13,'WTQuantityType.fatFreeMass',700000700.0,700000700.0,0,9,1,5,'limb-ffm',13,NULL),
+                  (14,'WTQuantityType.bodyTemperature',700000800.0,700000800.0,0,11,1,2,'wrist-temp',14,NULL);
+            """);db.commit()
+        with closing(sqlite3.connect(self.source/'17_Measure.sqlite')) as db:
+            db.executescript("""
+                ALTER TABLE ZWTMEASURE ADD COLUMN ZPOSITION INTEGER;
+                ALTER TABLE ZWTSPECIALIZEDGROUP ADD COLUMN ZFATMASSPERCENTAGE INTEGER;
+                UPDATE ZWTMEASURE SET ZPOSITION=3 WHERE Z_PK IN (2,3);
+                UPDATE ZWTMEASURE SET ZPOSITION=1 WHERE Z_PK IN (4,5);
+                INSERT INTO ZWTMEASURE VALUES(6,25,0,5,2);
+                UPDATE ZWTSPECIALIZEDGROUP SET ZFATMASSPERCENTAGE=6 WHERE Z_PK=2;
+            """);db.commit()
+        records,_=extract(self.source,'17')
+        self.assertEqual(len(records),17)
+        lean=sorted(r['value'] for r in records if r['metric']=='leanBodyMass')
+        self.assertEqual(lean,[68.2345,76.34,76.81])
+        self.assertIn(36.75,[r['value'] for r in records if r['metric']=='bodyTemperature'])
+        self.assertEqual(len([r for r in records if r['metric']=='bodyFatPercentage']),1)
+        for row in records:
+            self.assertEqual(row['id'],record_id(row['profileID'],row['metric'],row['start'],row['end'],'0'))
+        if os.environ.get('SWIFT_BRIDGE_BIN'):
+            output=self.root/'swift-pos';output.mkdir()
+            run=subprocess.run([os.environ['SWIFT_BRIDGE_BIN'],'--source',str(self.source),'--output',str(output),'--state',str(self.root/'swift-pos-state'),'--profile','17'],capture_output=True,text=True)
+            self.assertEqual(run.returncode,0,run.stderr)
+            snapshot=read_snapshot(output/'profile-17.whealth')
+            self.assertEqual(snapshot['records'],records)
+            self.assertEqual(snapshot['recordsSHA256'],digest(canonical(records)))
 
 
 class EncryptedBackupTests(unittest.TestCase):
