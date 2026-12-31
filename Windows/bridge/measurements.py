@@ -12,6 +12,9 @@ SCALARS={"weight":("bodyMass","kg",1),"bmi":("bodyMassIndex","kg/m²",1),
     "fatMassPercentage":("bodyFatPercentage","%",.01),"fatFreeMass":("leanBodyMass","kg",1),
     "heartRate":("heartRate","bpm",1),"oxygenSaturation":("oxygenSaturation","%",.01),
     "bodyTemperature":("bodyTemperature","°C",1)}
+BODY_COMPOSITION={"weight","bmi","fatMassPercentage","fatFreeMass"}
+WHOLE_BODY_POSITIONS={"0","6","7"}
+BODY_COMPOSITION_METRICS={"bodyMass","bodyMassIndex","bodyFatPercentage","leanBodyMass"}
 MEASURES={"ZWEIGHT":("weight","kg"),"ZFATMASS":("fatMass","kg"),
     "ZFATMASSPERCENTAGE":("fatMassPercentage","%"),"ZMUSCLEMASS":("muscleMass","kg"),
     "ZBONEMASS":("boneMass","kg"),"ZHYDRATATION":("hydration","kg"),
@@ -59,7 +62,7 @@ def source_description(db,family):
 class Projection:
     def __init__(self,profile):
         self.profile=profile;self.selected={};self.raw_count=0
-    def add_source(self,row,family,start,end,values,position="0",kind="measurement"):
+    def add_source(self,row,family,start,end,values,position=None,kind="measurement"):
         self.raw_count+=1
         if self.raw_count>1_000_000: raise BridgeError("This profile exceeds the one-million-source-record limit. No data was published.")
         if start is None: return
@@ -70,8 +73,9 @@ class Projection:
         if not isinstance(brand,int) or not isinstance(model,int) or brand not in (0,1) or model not in DEVICES or str(row.get("ZBUNDLEIDENTIFIER") or "").lower().startswith("com.apple."):return
         priority=3 if family=="WTHealth" else 2 if family=="Measure" else 1
         def add(metric,value,second=None):
-            if position!="0" or end-start>7*86400 or not valid(metric,value,second):return
-            identity=record_id(self.profile,metric,start,end,position)
+            if metric in BODY_COMPOSITION_METRICS and position is not None and position not in WHOLE_BODY_POSITIONS:return
+            if end-start>7*86400 or not valid(metric,value,second):return
+            identity=record_id(self.profile,metric,start,end,"0")
             record={"id":identity,"profileID":self.profile,"metric":metric,"start":start,"end":end,
                     "value":float(value),"brand":int(brand),"deviceModel":int(model)}
             if second is not None: record["secondValue"]=float(second)
@@ -126,10 +130,13 @@ def quantities(db,family,projection,progress):
     for i,row in enumerate(rows(db,query)):
         if i%1000==0:progress(f"Reading body and health measurements: {i:,} records…",60)
         kind=row.get("ZTYPEIDENTIFIER") or ""
-        if not kind.startswith(("WTQuantityType.","WTCorrelationType.")):continue
+        if not kind.startswith(("WTQuantityType.","WTCorrelationType.")) or "Segment" in kind:continue
         key=kind.rsplit(".",1)[-1];n=number(row.get("BRIDGEVALUE"))
+        raw_pos=row.get("ZPOSITION")
+        pos=None if raw_pos is None else str(raw_pos)
+        if key in BODY_COMPOSITION and pos is not None and pos not in WHOLE_BODY_POSITIONS:continue
         projection.add_source(row,family,unix(row,"ZSTARTDATE"),unix(row,"ZENDDATE"),
-            {key:(n,QUANTITY_UNITS.get(key))} if n is not None else {},str(row.get("ZPOSITION") if row.get("ZPOSITION") is not None else "0"))
+            {key:(n,QUANTITY_UNITS.get(key))} if n is not None else {},pos)
 
 
 def measures(db,family,projection,progress):
@@ -149,6 +156,9 @@ def measures(db,family,projection,progress):
             for field in fields:
                 reading=readings.get(group.get(field));mapped=MEASURES.get(field)
                 if reading is None or mapped is None:continue
+                raw_pos=reading.get("ZPOSITION")
+                pos=None if raw_pos is None else str(raw_pos)
+                if mapped[0] in BODY_COMPOSITION and pos is not None and pos not in WHOLE_BODY_POSITIONS:continue
                 mantissa=reading.get("ZMANTISSA");exponent=reading.get("ZEXPONENT")
                 if not isinstance(mantissa,int) or not isinstance(exponent,int):continue
                 try:n=float(f"{mantissa}e{exponent}")

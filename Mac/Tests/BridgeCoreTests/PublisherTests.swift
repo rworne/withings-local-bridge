@@ -127,4 +127,50 @@ final class PublisherTests:XCTestCase {
         XCTAssertEqual(next.recentMeasurements.count,1)
     }
 
+    func testBodyScanWholeBodyAndSegmentalPositionsInSQLite()throws {
+        try health.exec("""
+          INSERT INTO ZWTSEARCHABLEMETADATA VALUES
+            (2,NULL,'America/Los_Angeles',0,800000000),
+            (3,6,'America/Los_Angeles',0,800000000),
+            (4,7,'America/Los_Angeles',0,800000000),
+            (5,2,'America/Los_Angeles',0,800000000),
+            (6,12,'America/Los_Angeles',0,800000000),
+            (7,1,'America/Los_Angeles',0,800000000);
+          INSERT INTO ZWTQUANTITY VALUES(2,76.81),(3,76.34),(4,12.93),(5,40.12),(6,22.4),(7,36.7);
+          INSERT INTO ZWTOBJECT VALUES
+            (2,'WTQuantityType.fatFreeMass',800000100,800000100,0,2,1,3,'lean-legs',43,NULL,NULL),
+            (3,'WTQuantityType.fatFreeMass',800000200,800000200,0,3,1,4,'lean-handle',44,NULL,NULL),
+            (4,'WTQuantityType.fatFreeMassSegment',800000100,800000100,0,4,1,5,'seg-arm',45,NULL,NULL),
+            (5,'WTQuantityType.fatFreeMassSegment',800000100,800000100,0,5,1,6,'seg-torso',46,NULL,NULL),
+            (6,'WTQuantityType.fatMassPercentage',800000100,800000100,0,6,1,5,'limb-fat',47,NULL,NULL),
+            (7,'WTQuantityType.bodyTemperature',800000100,800000100,0,7,1,7,'wrist-temp',48,NULL,NULL);
+          """)
+        try measure.exec("""
+          ALTER TABLE ZWTMEASURE ADD COLUMN ZPOSITION INTEGER;
+          ALTER TABLE ZWTSPECIALIZEDGROUP ADD COLUMN ZHEARTRATE INTEGER;
+          ALTER TABLE ZWTSPECIALIZEDGROUP ADD COLUMN ZSP02 INTEGER;
+          ALTER TABLE ZWTSPECIALIZEDGROUP ADD COLUMN ZSYS INTEGER;
+          ALTER TABLE ZWTSPECIALIZEDGROUP ADD COLUMN ZDIA INTEGER;
+          ALTER TABLE ZWTSPECIALIZEDGROUP ADD COLUMN ZFATMASSPERCENTAGE INTEGER;
+          INSERT INTO ZWTMEASUREGROUP VALUES(2,800000300,0,'vitals-group',52,800000300,1,45,NULL);
+          INSERT INTO ZWTMEASURE VALUES
+            (3,68,0,5,1),(4,98,0,5,1),(5,122,0,5,3),(6,78,0,5,3),(7,25,0,5,2);
+          INSERT INTO ZWTSPECIALIZEDGROUP(Z_PK,ZGROUP,Z2_GROUP,ZHEARTRATE,ZSP02,ZSYS,ZDIA,ZFATMASSPERCENTAGE,ZMEASURETYPE)
+            VALUES(2,2,NULL,3,4,5,6,7,2);
+          """)
+        let published=try snapshot(HealthPublisher.publish(config))
+        XCTAssertEqual(published.records.count,7)
+        let lean=published.records.filter{$0.metric == .leanBodyMass}.sorted{$0.start<$1.start}
+        XCTAssertEqual(lean.map(\.value),[76.81,76.34])
+        for row in published.records {
+            XCTAssertEqual(row.id,stableID(["17",row.metric.rawValue,String(row.start),String(row.end),"0"]))
+        }
+        XCTAssertEqual(published.records.first{$0.metric == .bodyTemperature}?.value,36.7)
+        XCTAssertEqual(published.records.first{$0.metric == .heartRate}?.value,68)
+        XCTAssertEqual(published.records.first{$0.metric == .oxygenSaturation}?.value,0.98)
+        let bp=published.records.first{$0.metric == .bloodPressure}
+        XCTAssertEqual(bp?.value,122);XCTAssertEqual(bp?.secondValue,78)
+        XCTAssertTrue(published.records.filter{$0.metric == .bodyFatPercentage}.isEmpty)
+    }
+
 }

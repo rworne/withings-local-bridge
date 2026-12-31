@@ -10,18 +10,27 @@ public enum HealthPublisher {
               !(r.source.bundleIdentifier?.lowercased().hasPrefix("com.apple.") ?? false) else{return false}
         return true
     }
+    static let bodyCompositionQuantities:Set<String>=["quantity.weight","quantity.bmi","quantity.fatMassPercentage","quantity.fatFreeMass"]
+    // WTConstants.DevicePosition: 6 ("Between Legs") and 7 ("Feet + Hands - with handle")
+    // are whole-body scale BIA circuits; limb/torso segmental codes (2, 3, 4, 5, 8..14) fail closed.
+    static let wholeBodyPositions:Set<String>=["0","6","7"]
+    static func eligibleValue(_ v:MeasurementValue,recordPosition:String?)->Bool {
+        if v.nativeField.contains("Segment") {return false}
+        if bodyCompositionQuantities.contains(v.metric),
+           let p=v.metadata["ZPOSITION"] ?? recordPosition,!wholeBodyPositions.contains(p) {return false}
+        return true
+    }
     static func project(_ records:[MeasurementRecord])->[HealthRecord] {
         var selected:[String:(Int,HealthRecord)]=[:]
         for r in records where eligible(r) {
             let model=Int(r.source.deviceModel!)
             let priority=r.source.database=="WTHealth" ? 3:r.source.database=="Measure" ? 2:1
-            let values=Dictionary(r.values.map{($0.metric,$0)},uniquingKeysWith:{a,_ in a})
+            let recordPosition=r.metadata["ZPOSITION"]
+            let values=Dictionary(r.values.filter{eligibleValue($0,recordPosition:recordPosition)}.map{($0.metric,$0)},uniquingKeysWith:{a,_ in a})
             func number(_ key:String)->Double? {values[key].flatMap{Double($0.value)}.flatMap{$0.isFinite ? $0:nil}}
             func add(_ metric:HealthMetric,_ value:Double,_ second:Double?=nil) {
                 guard HealthSnapshot.valid(metric,value,second),r.start>0,r.end>=r.start,r.end-r.start<=7*86400 else{return}
-                let position=r.metadata["ZPOSITION"] ?? "0"
-                guard position=="0" else{return} // Never export segmental body composition as whole-body values.
-                let identity=[r.profileID,metric.rawValue,String(r.start),String(r.end),position]
+                let identity=[r.profileID,metric.rawValue,String(r.start),String(r.end),"0"]
                 let id=stableID(identity)
                 let record=HealthRecord(id:id,profileID:r.profileID,metric:metric,start:r.start,end:r.end,value:value,secondValue:second,
                     brand:Int(r.source.brand!),deviceModel:model,deviceID:r.source.deviceID.map(String.init),firmware:r.source.firmware.map(String.init))
