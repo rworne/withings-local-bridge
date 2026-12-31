@@ -1,6 +1,6 @@
 # Withings Local Bridge
 
-Source for **Withings Health Bridge**, **Mac 0.3.3 (build 11)** and **iOS 0.2.5 (build 6)**: a Mac publisher and an iPhone companion. A Windows 0.1.0 backup publisher is also available; see the [Windows guide](Windows/README.md).
+Source for **Withings Health Bridge**, **Mac 0.3.4 (build 12)** and **iOS 0.2.5 (build 6)**: a Mac publisher and an iPhone companion. A Windows 0.1.1 backup publisher is also available; see the [Windows guide](Windows/README.md).
 
 The Mac reads either the databases maintained by the installed Withings app or a completed local iPhone backup, selects supported measurements with verified Withings hardware provenance, and publishes a compact snapshot to your chosen iCloud Drive folder. The iPhone reads that folder and saves missing measurements to Apple Health.
 

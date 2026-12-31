@@ -1,3 +1,11 @@
+# Mac 0.3.4 / Windows 0.1.1 — Body Scan Whole-Body Lean Mass
+
+- Fixed dropped whole-body `leanBodyMass` (`WTQuantityType.fatFreeMass`) and `WTHealth` fallback for `fatMassPercentage` on Withings Body Scan / Body Scan 2 (`deviceModel = 16` / `19`) in both the Mac and Windows bridges.
+- Explicitly rejects `*Segment*` body-composition identifiers and scopes whole-body `ZPOSITION` filtering (`NULL`, `0`, `6`, `7`) to body-composition metrics only, failing closed on wrist/limb/torso positions.
+- Removed the blanket `ZPOSITION == 0` filter from non-body-composition metrics (heart rate, SpO2, blood pressure, body temperature, intervals).
+- Keeps `"0"` in the deterministic record ID slot so existing Apple Health sync identifiers remain unchanged and `Measure`/`WTHealth` reconciliation stays identical across Mac and Windows.
+- Added unit, SQLite publish, and Swift/Python parity tests (PR #1). iPhone companion unchanged at 0.2.5.
+
 # Desktop Build Downloads
 
 - Added a manual Build Mac Bridge workflow that tests, builds, verifies and packages an Apple silicon Mac app and optional command-line tool.

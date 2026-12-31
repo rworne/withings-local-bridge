@@ -29,7 +29,7 @@ The inner ZIP preserves the Mac app's executable permissions and bundle structur
 **Build Windows Bridge** runs synthetic backup/export tests, builds a portable Windows application and checks that the packaged UI, encryption and SQLite libraries initialize. It creates:
 
 ```text
-WithingsHealthBridge-Windows-0.1.0-x64.zip
+WithingsHealthBridge-Windows-0.1.1-x64.zip
 ```
 
 Extract the entire inner ZIP and run **Withings Health Bridge.exe**. Keep its `_internal` folder and other supporting files together with it. Users do not need Python or .NET installed. The package is unsigned and is intended for 64-bit Windows 11. See the [Windows guide](../Windows/README.md).

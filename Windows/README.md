@@ -1,4 +1,4 @@
-# Withings Health Bridge for Windows — 0.1.0
+# Withings Health Bridge for Windows — 0.1.1
 
 A manual local-iPhone-backup publisher for the existing Health Bridge iPhone app. No Withings installation is needed on the PC. This first version targets 64-bit Windows 11.
 
@@ -51,7 +51,7 @@ Install 64-bit Python 3.12 on Windows, then run from this directory:
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-The script installs pinned build dependencies, builds a folder-based executable, verifies that the packaged UI and libraries initialize, then creates `dist/WithingsHealthBridge-Windows-0.1.0-x64.zip`. `-ExecutionPolicy Bypass` applies to this build process only; no machine-wide setting is changed.
+The script installs pinned build dependencies, builds a folder-based executable, verifies that the packaged UI and libraries initialize, then creates `dist/WithingsHealthBridge-Windows-0.1.1-x64.zip`. `-ExecutionPolicy Bypass` applies to this build process only; no machine-wide setting is changed.
 
 For development without packaging:
 

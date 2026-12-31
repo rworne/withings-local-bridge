@@ -15,5 +15,5 @@ $process = Start-Process -FilePath $application -ArgumentList @('--smoke-test', 
 if ($process.ExitCode -ne 0 -or -not (Test-Path $smokeResult)) { throw 'Packaged Windows UI smoke test failed.' }
 Get-Content $smokeResult
 Remove-Item $smokeResult
-Compress-Archive -Path 'dist/Withings Health Bridge' -DestinationPath 'dist/WithingsHealthBridge-Windows-0.1.0-x64.zip' -Force
-Write-Host 'Built dist/WithingsHealthBridge-Windows-0.1.0-x64.zip'
+Compress-Archive -Path 'dist/Withings Health Bridge' -DestinationPath 'dist/WithingsHealthBridge-Windows-0.1.1-x64.zip' -Force
+Write-Host 'Built dist/WithingsHealthBridge-Windows-0.1.1-x64.zip'
